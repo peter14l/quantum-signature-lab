@@ -1,0 +1,45 @@
+name: Simulation benchmarks
+
+on:
+  workflow_dispatch:
+    inputs:
+      trials:
+        description: "Number of Monte Carlo trials (bounded)"
+        required: true
+        default: "1000"
+        type: choice
+        options: ["100", "1000", "5000", "10000"]
+      profile:
+        description: "Approved protocol profile identifier"
+        required: true
+        default: "educational-demo"
+        type: string
+  schedule:
+    - cron: "30 4 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install -r backend/requirements-dev.txt
+      - name: Run bounded benchmark
+        run: |
+          TRIALS="${{ inputs.trials || '1000' }}"
+          PROFILE="${{ inputs.profile || 'educational-demo' }}"
+          python -m qslab.benchmarks --trials "$TRIALS" --profile "$PROFILE" --seed 20261222
+        env:
+          PYTHONPATH: backend/src
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: simulation-benchmark
+          path: artifacts/
+          if-no-files-found: warn
