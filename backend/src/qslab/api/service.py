@@ -115,7 +115,7 @@ def _prepare_single_qubit_state(
 
     for gate in gates:
         unitary = HADAMARD if gate == "H" else pauli_operator(gate)
-        state = apply_unitary(state, unitary)
+        state = apply_unitary(unitary, state)
     return state
 
 
@@ -201,7 +201,7 @@ def inspect_state(req: StateInspectRequest) -> StateInspectResponse:
         state_vector=state_vector,
         density_matrix=density_matrix,
         norm=float(np.linalg.norm(state.amplitudes)),
-        trace=float(dm.trace().real),
+        trace=float(np.real(np.trace(dm.matrix))),
         purity=float(dm.purity()),
         memory_bytes={
             "statevector": estimate_statevector_bytes(state.num_qubits),
@@ -219,14 +219,17 @@ def measure_state(req: StateMeasureRequest) -> StateMeasureResponse:
         gates=req.gates,
     )
     measurement = pauli_basis_measurement(req.basis)
-    exact_probs = measurement_probabilities(state, measurement)
+    exact_probs = measurement_probabilities(measurement, state)
     probabilities = {
         label: float(prob) for label, prob in zip(measurement.labels, exact_probs, strict=True)
     }
 
     rng = np.random.default_rng(req.seed)
-    sample_result = sample_measurements(state, measurement, shots=req.shots, rng=rng)
-    counts = {label: int(sample_result.counts.get(label, 0)) for label in measurement.labels}
+    sample_result = sample_measurements(measurement, state, rng=rng, shots=req.shots)
+    counts = {
+        label: int(count)
+        for label, count in zip(sample_result.labels, sample_result.counts, strict=True)
+    }
     empirical_frequencies = {label: count / req.shots for label, count in counts.items()}
 
     return StateMeasureResponse(
