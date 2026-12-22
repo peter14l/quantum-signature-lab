@@ -6,18 +6,26 @@ import numpy as np
 import pytest
 
 from qslab.quantum import (
+    CNOT,
+    HADAMARD,
+    PAULI_I,
     DensityMatrix,
     DimensionLimitError,
     SimulationLimits,
     StateVector,
     ValidationError,
+    apply_unitary,
+    bell_state,
     computational_basis_state,
     density_matrix_from_state_vector,
     estimate_density_matrix_bytes,
     estimate_statevector_bytes,
+    ghz_state,
     maximally_mixed_state,
     normalize_state_vector,
     single_qubit_state,
+    tensor_product,
+    tensor_state,
 )
 
 
@@ -92,3 +100,31 @@ def test_dimension_limits_enforced_before_allocation() -> None:
 
     assert estimate_statevector_bytes(1) == 32
     assert estimate_density_matrix_bytes(1) == 64
+
+
+def test_bell_ghz_and_cnot_entanglement() -> None:
+    phi_plus = bell_state("Phi+")
+    assert phi_plus.num_qubits == 2
+    assert np.allclose(phi_plus.amplitudes, [1.0 / np.sqrt(2.0), 0.0, 0.0, 1.0 / np.sqrt(2.0)])
+
+    # Preparing Bell state via (H (x) I) followed by CNOT on |00>
+    ket_00 = tensor_state(computational_basis_state("0"), computational_basis_state("0"))
+    h_i = tensor_product(HADAMARD, PAULI_I)
+    created = apply_unitary(CNOT, apply_unitary(h_i, ket_00))
+    assert np.allclose(created.amplitudes, phi_plus.amplitudes)
+
+    # Reduced density matrix of qubit 0 is maximally mixed (purity = 0.5), confirming entanglement.
+    dm_full = density_matrix_from_state_vector(phi_plus).matrix.reshape(2, 2, 2, 2)
+    rho_a = np.einsum("ijik->jk", dm_full)
+    assert np.isclose(DensityMatrix(rho_a).purity(), 0.5)
+
+    ghz3 = ghz_state(3)
+    assert ghz3.num_qubits == 3
+    assert np.allclose(ghz3.amplitudes, [1.0 / np.sqrt(2.0), 0, 0, 0, 0, 0, 0, 1.0 / np.sqrt(2.0)])
+
+    with pytest.raises(ValidationError):
+        bell_state("Invalid")
+    with pytest.raises(ValidationError):
+        ghz_state(1)
+    with pytest.raises(DimensionLimitError):
+        ghz_state(4, limits=SimulationLimits(max_statevector_qubits=3, max_density_matrix_qubits=2))

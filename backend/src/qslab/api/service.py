@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 
-from qslab.analysis import TrialOutcome, run_monte_carlo
+from qslab.analysis import TrialOutcome, independent_binomial_tail, run_monte_carlo
 from qslab.attacks import ForgeryAttack, ForgeryMode, ImpersonationAttack, ReplayAttack
 from qslab.protocols import (
     ProtocolEvent,
@@ -69,9 +69,9 @@ _PROFILE_SUMMARIES: dict[str, str] = {
 }
 
 _DEFAULT_WALLDEN_P1_PARAMETERS: dict[str, Any] = {
-    "sequence_length": 16,
-    "s_a": 0.1,
-    "s_v": 0.25,
+    "sequence_length": 32,
+    "s_a": 0.05,
+    "s_v": 0.10,
     "message": 0,
     "channel_noise": 0.0,
     "bind_session_id": True,
@@ -324,12 +324,14 @@ def run_experiment(req: ExperimentRequest) -> ExperimentResult:
             "external_guess" if req.attacker.strategy == "random_guess" else "malicious_bob"
         )
         forged_msg = req.attacker.forged_message
+        known_frac = req.attacker.known_fraction if forgery_mode == "malicious_bob" else 0.0
 
         def trial_fn(rng: np.random.Generator, trial_idx: int) -> TrialOutcome:
             attack = ForgeryAttack(
                 attacker_mode=forgery_mode,
                 target_message=forged_msg,
                 session_id=f"forgery-{trial_idx}",
+                known_fraction=known_frac,
             )
             outcome = attack.run(profile, rng=rng, config=base_config)
             if trial_idx == 0:
@@ -348,7 +350,7 @@ def run_experiment(req: ExperimentRequest) -> ExperimentResult:
     else:  # req.scenario == "impersonation"
         assert isinstance(req.attacker, ImpersonationAttackerConfig)
         has_auth = req.attacker.spoof_authenticated_channel
-        knows_record = req.attacker.strategy == "basis_guessing"
+        knows_record = False
         target_role = req.attacker.target_role
 
         def trial_fn(rng: np.random.Generator, trial_idx: int) -> TrialOutcome:
@@ -410,6 +412,29 @@ def run_experiment(req: ExperimentRequest) -> ExperimentResult:
         )
     )
 
+    analytical_probability: float | None = None
+    if params.channel_noise == 0.0:
+        seq_len = params.sequence_length
+        if req.scenario == "honest":
+            analytical_probability = 1.0
+        elif req.scenario == "replay":
+            assert isinstance(req.attacker, ReplayAttackerConfig)
+            analytical_probability = 0.0 if req.attacker.target_session_bound else 1.0
+        elif req.scenario == "forgery":
+            assert isinstance(req.attacker, ForgeryAttackerConfig)
+            k_fail = math.ceil(params.s_v * seq_len - 1e-12)
+            if req.attacker.strategy == "random_guess" or req.attacker.known_fraction == 0.0:
+                analytical_probability = 1.0 - independent_binomial_tail(seq_len, k_fail, 0.25)
+            elif req.attacker.known_fraction == 1.0:
+                analytical_probability = 1.0 - independent_binomial_tail(seq_len, k_fail, 0.125)
+        elif req.scenario == "impersonation":
+            assert isinstance(req.attacker, ImpersonationAttackerConfig)
+            if not req.attacker.spoof_authenticated_channel:
+                analytical_probability = 0.0
+            else:
+                k_fail = math.ceil(params.s_a * seq_len - 1e-12)
+                analytical_probability = 1.0 - independent_binomial_tail(seq_len, k_fail, 0.25)
+
     ci = mc_result.metrics.confidence_interval
     result = ExperimentResult(
         experiment_id=f"exp-{uuid.uuid4().hex[:12]}",
@@ -433,7 +458,7 @@ def run_experiment(req: ExperimentRequest) -> ExperimentResult:
             lower=ci.lower,
             upper=ci.upper,
         ),
-        analytical_probability=None,
+        analytical_probability=analytical_probability,
         security_bound=None,
         mismatch_distribution=mismatch_bins,
         runtime_ms=mc_result.metrics.runtime_ms,

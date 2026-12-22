@@ -105,6 +105,20 @@ def test_forgery_attack_modes_and_determinism() -> None:
         for ev in bob_a.events
     )
 
+    partial_bob = ForgeryAttack(
+        attacker_mode="malicious_bob",
+        target_message=0,
+        known_fraction=0.5,
+    )
+    partial_res = partial_bob.run(profile, rng=np.random.default_rng(456), config=cfg)
+    assert any(
+        ev.action == "forged_signature_constructed" and ev.detail.get("known_positions") == 16
+        for ev in partial_res.events
+    )
+
+    with pytest.raises(Exception):
+        ForgeryAttack(attacker_mode="malicious_bob", known_fraction=1.5)
+
 
 def test_impersonation_attack_classical_gate_and_quantum_verification() -> None:
     profile = get_protocol_profile("wallden_p1_educational")
