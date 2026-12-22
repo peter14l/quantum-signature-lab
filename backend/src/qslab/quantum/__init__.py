@@ -25,6 +25,7 @@ from qslab.quantum.measurement import (
     tensor_measurement,
 )
 from qslab.quantum.operators import (
+    CNOT,
     HADAMARD,
     PAULI_I,
     PAULI_X,
@@ -41,14 +42,17 @@ from qslab.quantum.operators import (
 from qslab.quantum.states import (
     DensityMatrix,
     StateVector,
+    bell_state,
     computational_basis_state,
     density_matrix_from_state_vector,
+    ghz_state,
     maximally_mixed_state,
     normalize_state_vector,
     single_qubit_state,
 )
 
 __all__ = [
+    "CNOT",
     "COMPLEX_DTYPE",
     "DEFAULT_LIMITS",
     "DEFAULT_MAX_DENSITY_MATRIX_QUBITS",
@@ -69,12 +73,14 @@ __all__ = [
     "StateVector",
     "ValidationError",
     "apply_unitary",
+    "bell_state",
     "computational_basis_measurement",
     "computational_basis_state",
     "density_matrix_from_state_vector",
     "estimate_density_matrix_bytes",
     "estimate_statevector_bytes",
     "expectation_value",
+    "ghz_state",
     "is_hermitian",
     "is_unitary",
     "maximally_mixed_state",

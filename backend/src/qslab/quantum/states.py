@@ -242,3 +242,47 @@ def maximally_mixed_state(
         )
     dim = 1 << num_qubits
     return DensityMatrix(np.eye(dim, dtype=COMPLEX_DTYPE) / dim, limits=limits)
+
+
+def bell_state(
+    label: str = "Phi+",
+    *,
+    limits: SimulationLimits = DEFAULT_LIMITS,
+) -> StateVector:
+    """Construct one of the four maximally entangled 2-qubit Bell states.
+
+    Supported labels: ``'Phi+'``, ``'Phi-'``, ``'Psi+'``, ``'Psi-'``.
+    """
+    inv_sqrt2 = 1.0 / np.sqrt(2.0)
+    bell_vectors: dict[str, list[complex]] = {
+        "Phi+": [inv_sqrt2, 0.0, 0.0, inv_sqrt2],
+        "Phi-": [inv_sqrt2, 0.0, 0.0, -inv_sqrt2],
+        "Psi+": [0.0, inv_sqrt2, inv_sqrt2, 0.0],
+        "Psi-": [0.0, inv_sqrt2, -inv_sqrt2, 0.0],
+    }
+    if label not in bell_vectors:
+        raise ValidationError(
+            f"Unknown Bell state {label!r}; expected 'Phi+', 'Phi-', 'Psi+', or 'Psi-'."
+        )
+    return StateVector(np.array(bell_vectors[label], dtype=COMPLEX_DTYPE), limits=limits)
+
+
+def ghz_state(
+    num_qubits: int = 3,
+    *,
+    limits: SimulationLimits = DEFAULT_LIMITS,
+) -> StateVector:
+    """Construct the ``num_qubits``-qubit GHZ state ``(|0...0> + |1...1>) / sqrt(2)``."""
+    if isinstance(num_qubits, bool) or not isinstance(num_qubits, int) or num_qubits < 2:
+        raise ValidationError(f"num_qubits must be an integer >= 2; got {num_qubits!r}.")
+    if num_qubits > limits.max_statevector_qubits:
+        raise DimensionLimitError(
+            f"GHZ state requires {num_qubits} qubits, exceeding configured limit of "
+            f"{limits.max_statevector_qubits}."
+        )
+    dim = 1 << num_qubits
+    vec = np.zeros(dim, dtype=COMPLEX_DTYPE)
+    inv_sqrt2 = 1.0 / np.sqrt(2.0)
+    vec[0] = inv_sqrt2
+    vec[-1] = inv_sqrt2
+    return StateVector(vec, limits=limits)

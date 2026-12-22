@@ -25,6 +25,14 @@ PAULI_Z: ComplexArray = _readonly_matrix([[1.0, 0.0], [0.0, -1.0]])
 HADAMARD: ComplexArray = _readonly_matrix(
     [[1.0 / np.sqrt(2.0), 1.0 / np.sqrt(2.0)], [1.0 / np.sqrt(2.0), -1.0 / np.sqrt(2.0)]]
 )
+CNOT: ComplexArray = _readonly_matrix(
+    [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+        [0.0, 0.0, 1.0, 0.0],
+    ]
+)
 
 _PAULI_MAP: dict[str, ComplexArray] = {
     "I": PAULI_I,

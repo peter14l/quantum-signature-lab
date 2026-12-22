@@ -54,9 +54,9 @@ _BB84_MEASUREMENTS: dict[BB84Basis, ProjectiveMeasurement] = {
 class WalldenP1Config:
     """Validated configuration parameters for ``wallden_p1_educational``."""
 
-    sequence_length: int = 16
-    s_a: float = 0.1
-    s_v: float = 0.25
+    sequence_length: int = 32
+    s_a: float = 0.05
+    s_v: float = 0.10
     bind_session_id: bool = True
     channel_noise: float = 0.0
 
@@ -178,19 +178,19 @@ class WalldenP1EducationalProfile:
                     "minimum": 4,
                     "maximum": 512,
                     "multipleOf": 2,
-                    "default": 16,
+                    "default": 32,
                 },
                 "s_a": {
                     "type": "number",
                     "exclusiveMinimum": 0.0,
                     "exclusiveMaximum": 0.5,
-                    "default": 0.1,
+                    "default": 0.05,
                 },
                 "s_v": {
                     "type": "number",
                     "exclusiveMinimum": 0.0,
                     "exclusiveMaximum": 0.5,
-                    "default": 0.25,
+                    "default": 0.10,
                 },
                 "bind_session_id": {"type": "boolean", "default": True},
                 "channel_noise": {

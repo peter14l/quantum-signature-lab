@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Any, Literal
 
 import numpy as np
@@ -46,6 +47,19 @@ def _random_bb84_symbol(rng: np.random.Generator) -> BB84Symbol:
     return (basis, bit)
 
 
+def _validate_known_fraction(known_fraction: float) -> float:
+    if (
+        isinstance(known_fraction, bool)
+        or not isinstance(known_fraction, (int, float))
+        or not math.isfinite(known_fraction)
+        or not (0.0 <= float(known_fraction) <= 1.0)
+    ):
+        raise ValidationError(
+            f"known_fraction must be a finite float in [0.0, 1.0]; got {known_fraction!r}."
+        )
+    return float(known_fraction)
+
+
 @dataclass(frozen=True, slots=True)
 class ForgeryAttack:
     """Attempt to forge a signature for ``target_message`` without Alice's secret."""
@@ -53,11 +67,13 @@ class ForgeryAttack:
     attacker_mode: ForgeryMode = "malicious_bob"
     target_message: Literal[0, 1] = 1
     session_id: str = "session-1"
+    known_fraction: float = 1.0
 
     def __post_init__(self) -> None:
         _validate_mode(self.attacker_mode)
         _validate_message(self.target_message)
         _validate_session_id(self.session_id)
+        _validate_known_fraction(self.known_fraction)
 
     @property
     def scenario(self) -> AttackScenario:
@@ -93,8 +109,9 @@ class ForgeryAttack:
                 forged_seq.append(_random_bb84_symbol(rng))
         else:
             bob_record = dist.bob_records.get(self.target_message, ())
+            max_known = round(self.known_fraction * dist.sequence_length)
             for idx in range(dist.sequence_length):
-                if idx < len(bob_record) and bob_record[idx] is not None:
+                if idx < max_known and idx < len(bob_record) and bob_record[idx] is not None:
                     basis, outcome = bob_record[idx]
                     # Having observed |basis, outcome>, Bob knows |basis, 1 - outcome> is
                     # eliminated in the noiseless regime, so guessing (basis, outcome) minimizes
