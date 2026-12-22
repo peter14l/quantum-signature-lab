@@ -2,13 +2,19 @@ import { useEffect, useState } from 'react';
 import { formatRate, getHealth } from '../api/client';
 import type { ExperimentResult, TabId } from '../api/types';
 import { StateNotice, StatusBadge } from '../components/NoticeBanner';
+import { DEMO_DATA_LABEL, isDemoExperiment } from '../data/demoFixtures';
 
 interface OverviewPageProps {
   onNavigate: (tab: TabId) => void;
   latestExperiment: ExperimentResult | null;
+  onLoadDemoFixtures?: () => void;
 }
 
-export function OverviewPage({ onNavigate, latestExperiment }: OverviewPageProps) {
+export function OverviewPage({
+  onNavigate,
+  latestExperiment,
+  onLoadDemoFixtures,
+}: OverviewPageProps) {
   const [healthStatus, setHealthStatus] = useState<'checking' | 'online' | 'offline'>('checking');
   const [backendVersion, setBackendVersion] = useState<string | null>(null);
 
@@ -184,11 +190,32 @@ export function OverviewPage({ onNavigate, latestExperiment }: OverviewPageProps
         </div>
         {!latestExperiment ? (
           <StateNotice variant="empty" title="No experiments run in this session">
-            Configure an honest run in <strong>Protocol Workbench</strong> or an adversarial run in{' '}
-            <strong>Attack Studio</strong>. Nothing is auto-executed on page load.
+            <p style={{ margin: '4px 0 10px' }}>
+              Configure an honest run in <strong>Protocol Workbench</strong> or an adversarial run
+              in <strong>Attack Studio</strong>. Nothing is auto-executed on page load.
+            </p>
+            {onLoadDemoFixtures && (
+              <button
+                type="button"
+                className="btn btn--sm"
+                onClick={() => {
+                  onLoadDemoFixtures();
+                  onNavigate('results');
+                }}
+              >
+                Load Offline Demo Fixtures
+              </button>
+            )}
           </StateNotice>
         ) : (
-          <div className="metric-grid" style={{ marginBottom: 0 }}>
+          <div>
+            {isDemoExperiment(latestExperiment) && (
+              <div className="state-notice state-notice--error" style={{ marginBottom: '12px' }}>
+                <StatusBadge kind="warn" label="[DEMO FIXTURE]" />{' '}
+                <strong>{DEMO_DATA_LABEL}</strong>
+              </div>
+            )}
+            <div className="metric-grid" style={{ marginBottom: 0 }}>
             <div className="metric-card">
               <div className="metric-label">Experiment ID</div>
               <div className="metric-value" style={{ fontSize: '13px' }}>
@@ -213,6 +240,7 @@ export function OverviewPage({ onNavigate, latestExperiment }: OverviewPageProps
                 {latestExperiment.confidence_interval.upper.toFixed(4)}]
               </div>
             </div>
+          </div>
           </div>
         )}
       </section>

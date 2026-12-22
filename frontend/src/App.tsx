@@ -1,6 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { ExperimentResult, TabId } from './api/types';
 import { NoticeBanner } from './components/NoticeBanner';
+import { DEMO_EXPERIMENTS } from './data/demoFixtures';
 import { AttackStudioPage } from './pages/AttackStudioPage';
 import { MethodologyPage } from './pages/MethodologyPage';
 import { OverviewPage } from './pages/OverviewPage';
@@ -26,6 +27,15 @@ export function App() {
   function handleExperimentComplete(result: ExperimentResult) {
     setLatestExperiment(result);
     setHistory((prev) => [result, ...prev.slice(0, 19)]);
+  }
+
+  function handleLoadDemoFixtures() {
+    setHistory((prev) => {
+      const existingIds = new Set(prev.map((item) => item.experiment_id));
+      const newDemos = DEMO_EXPERIMENTS.filter((d) => !existingIds.has(d.experiment_id));
+      return [...newDemos, ...prev].slice(0, 20);
+    });
+    setLatestExperiment((prev) => prev ?? DEMO_EXPERIMENTS[0]);
   }
 
   function handleTabKeyDown(e: KeyboardEvent<HTMLButtonElement>, idx: number) {
@@ -97,6 +107,7 @@ export function App() {
           <OverviewPage
             onNavigate={setActiveTab}
             latestExperiment={latestExperiment}
+            onLoadDemoFixtures={handleLoadDemoFixtures}
           />
         )}
         {activeTab === 'state-lab' && <StateLabPage />}
@@ -117,6 +128,7 @@ export function App() {
             latestExperiment={latestExperiment}
             history={history}
             onSelectExperiment={setLatestExperiment}
+            onLoadDemoFixtures={handleLoadDemoFixtures}
             onNavigate={setActiveTab}
           />
         )}
