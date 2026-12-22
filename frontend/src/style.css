@@ -538,6 +538,19 @@ pre,
   background: var(--accent);
 }
 
+/* SVG Charts */
+.chart-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.svg-chart {
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+  display: block;
+}
+
 /* Progressive disclosure */
 details.disclosure {
   border: 1px solid var(--border-muted);

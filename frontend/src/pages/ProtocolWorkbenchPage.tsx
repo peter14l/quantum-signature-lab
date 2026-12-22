@@ -34,8 +34,8 @@ export function ProtocolWorkbenchPage({
   const parsedSeed = Number(seed);
 
   const validationErrors: string[] = [];
-  if (!Number.isInteger(parsedL) || parsedL < 2 || parsedL > 256 || parsedL % 2 !== 0) {
-    validationErrors.push('sequence_length must be an even integer in [2, 256] for half-record symmetrization.');
+  if (!Number.isInteger(parsedL) || parsedL < 4 || parsedL > 512 || parsedL % 2 !== 0) {
+    validationErrors.push('sequence_length must be an even integer in [4, 512] for half-record symmetrization.');
   }
   if (!Number.isFinite(parsedSa) || parsedSa <= 0 || parsedSa >= 0.5) {
     validationErrors.push('s_a must be in (0, 0.5).');
@@ -46,11 +46,11 @@ export function ProtocolWorkbenchPage({
   if (Number.isFinite(parsedSa) && Number.isFinite(parsedSv) && parsedSa >= parsedSv) {
     validationErrors.push('Thresholds must satisfy 0 < s_a < s_v < 0.5.');
   }
-  if (!Number.isFinite(parsedNoise) || parsedNoise < 0 || parsedNoise > 1) {
-    validationErrors.push('channel_noise must be in [0, 1].');
+  if (!Number.isFinite(parsedNoise) || parsedNoise < 0 || parsedNoise > 0.5) {
+    validationErrors.push('channel_noise must be in [0, 0.5].');
   }
-  if (!Number.isInteger(parsedTrials) || parsedTrials < 1 || parsedTrials > 50000) {
-    validationErrors.push('trials must be an integer in [1, 50000].');
+  if (!Number.isInteger(parsedTrials) || parsedTrials < 1 || parsedTrials > 10000) {
+    validationErrors.push('trials must be an integer in [1, 10000].');
   }
   if (!Number.isInteger(parsedSeed) || parsedSeed < 0) {
     validationErrors.push('seed must be a non-negative integer (no implicit RNG seed).');
@@ -130,8 +130,8 @@ export function ProtocolWorkbenchPage({
               <input
                 id="pw-seq-len"
                 type="number"
-                min={2}
-                max={256}
+                min={4}
+                max={512}
                 step={2}
                 className="input input--mono"
                 value={sequenceLength}
@@ -197,7 +197,7 @@ export function ProtocolWorkbenchPage({
                 id="pw-trials"
                 type="number"
                 min={1}
-                max={50000}
+                max={10000}
                 step={1}
                 className="input input--mono"
                 value={trials}
@@ -225,13 +225,13 @@ export function ProtocolWorkbenchPage({
             <div style={{ marginTop: '10px' }}>
               <div className="form-group">
                 <label htmlFor="pw-noise" className="form-label">
-                  Depolarizing channel_noise (0.0 – 1.0)
+                  Depolarizing channel_noise (0.0 – 0.5)
                 </label>
                 <input
                   id="pw-noise"
                   type="number"
                   min={0}
-                  max={1}
+                  max={0.5}
                   step={0.01}
                   className="input input--mono"
                   value={channelNoise}

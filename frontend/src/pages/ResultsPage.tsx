@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { buildCsvFromResult, formatRate, getExportUrl } from '../api/client';
 import type { ExperimentResult, MismatchBin, TabId } from '../api/types';
+import { ComparisonRatesChart, MismatchDistributionChart } from '../components/Charts';
 import { StateNotice, StatusBadge } from '../components/NoticeBanner';
+import { DEMO_DATA_LABEL, isDemoExperiment } from '../data/demoFixtures';
 
 interface ResultsPageProps {
   latestExperiment: ExperimentResult | null;
   history: ExperimentResult[];
   onSelectExperiment: (exp: ExperimentResult) => void;
+  onLoadDemoFixtures?: () => void;
   onNavigate: (tab: TabId) => void;
 }
 
@@ -18,13 +21,21 @@ function normalizeMismatchBins(
   return Object.entries(dist).map(([label, count]) => ({ label, count }));
 }
 
+function formatParamValue(exp: ExperimentResult, key: string): string {
+  const val = exp.parameters?.[key];
+  return val === undefined ? '—' : String(val);
+}
+
 export function ResultsPage({
   latestExperiment,
   history,
   onSelectExperiment,
+  onLoadDemoFixtures,
   onNavigate,
 }: ResultsPageProps) {
   const [copiedConfig, setCopiedConfig] = useState(false);
+  const [compareAId, setCompareAId] = useState<string>('');
+  const [compareBId, setCompareBId] = useState<string>('');
 
   if (!latestExperiment) {
     return (
@@ -48,6 +59,11 @@ export function ResultsPage({
             <button type="button" className="btn btn--sm" onClick={() => onNavigate('attack')}>
               Go to Attack Studio
             </button>
+            {onLoadDemoFixtures && (
+              <button type="button" className="btn btn--sm" onClick={onLoadDemoFixtures}>
+                Load Demo Fixtures (Offline Preview)
+              </button>
+            )}
           </div>
         </StateNotice>
       </div>
@@ -55,10 +71,15 @@ export function ResultsPage({
   }
 
   const exp = latestExperiment;
+  const isDemo = isDemoExperiment(exp);
   const acceptanceRate = exp.empirical_success_rate;
   const rejectionRate = exp.rejection_rate ?? 1 - acceptanceRate;
   const bins = normalizeMismatchBins(exp.mismatch_distribution);
-  const maxBinCount = Math.max(1, ...bins.map((b) => b.count));
+
+  const effectiveA =
+    history.find((item) => item.experiment_id === compareAId) ?? history[0] ?? exp;
+  const effectiveB =
+    history.find((item) => item.experiment_id === compareBId) ?? history[1] ?? history[0] ?? exp;
 
   function handleCopyConfig() {
     const configPayload = {
@@ -98,6 +119,16 @@ export function ResultsPage({
         </p>
       </header>
 
+      {isDemo && (
+        <div className="disclaimer-banner" role="note" aria-label="Demo fixture notice">
+          <StatusBadge kind="warn" label="[DEMO FIXTURE]" />
+          <div>
+            <strong>{DEMO_DATA_LABEL}:</strong> This record is a static offline preview fixture,
+            not an output from the FastAPI simulator.
+          </div>
+        </div>
+      )}
+
       {history.length > 1 && (
         <section className="panel" style={{ padding: '12px 16px' }}>
           <div className="btn-row">
@@ -116,6 +147,7 @@ export function ResultsPage({
             >
               {history.map((item) => (
                 <option key={item.experiment_id} value={item.experiment_id}>
+                  {isDemoExperiment(item) ? '[DEMO] ' : ''}
                   {item.experiment_id} · {item.scenario} · seed={item.seed} (N={item.trials})
                 </option>
               ))}
@@ -133,20 +165,24 @@ export function ResultsPage({
             <button type="button" className="btn btn--sm" onClick={handleCopyConfig}>
               {copiedConfig ? 'Copied Config' : 'Copy Config'}
             </button>
-            <a
-              className="btn btn--sm"
-              href={getExportUrl(exp.experiment_id, 'json')}
-              download={`${exp.experiment_id}.json`}
-            >
-              API Export JSON
-            </a>
-            <a
-              className="btn btn--sm"
-              href={getExportUrl(exp.experiment_id, 'csv')}
-              download={`${exp.experiment_id}.csv`}
-            >
-              API Export CSV
-            </a>
+            {!isDemo && (
+              <>
+                <a
+                  className="btn btn--sm"
+                  href={getExportUrl(exp.experiment_id, 'json')}
+                  download={`${exp.experiment_id}.json`}
+                >
+                  API Export JSON
+                </a>
+                <a
+                  className="btn btn--sm"
+                  href={getExportUrl(exp.experiment_id, 'csv')}
+                  download={`${exp.experiment_id}.csv`}
+                >
+                  API Export CSV
+                </a>
+              </>
+            )}
             <button
               type="button"
               className="btn btn--sm"
@@ -176,7 +212,15 @@ export function ResultsPage({
               <tr>
                 <th>Scenario</th>
                 <td>
-                  <StatusBadge kind={exp.scenario === 'honest' ? 'pass' : 'warn'} label={`[${exp.scenario.toUpperCase()}]`} />
+                  <StatusBadge
+                    kind={exp.scenario === 'honest' ? 'pass' : 'warn'}
+                    label={`[${exp.scenario.toUpperCase()}]`}
+                  />
+                  {isDemo && (
+                    <span style={{ marginLeft: '6px' }}>
+                      <StatusBadge kind="warn" label="[DEMO]" />
+                    </span>
+                  )}
                 </td>
                 <th>Timestamp</th>
                 <td className="mono">{exp.created_at}</td>
@@ -233,7 +277,8 @@ export function ResultsPage({
 
           <div className="metric-card">
             <div className="metric-label">
-              {exp.confidence_interval.method} {(exp.confidence_interval.confidence_level * 100).toFixed(0)}% CI
+              {exp.confidence_interval.method}{' '}
+              {(exp.confidence_interval.confidence_level * 100).toFixed(0)}% CI
             </div>
             <div className="metric-value" style={{ fontSize: '15px' }}>
               [{exp.confidence_interval.lower.toFixed(4)}, {exp.confidence_interval.upper.toFixed(4)}]
@@ -260,9 +305,7 @@ export function ResultsPage({
             <div className="metric-value" style={{ fontSize: '15px' }}>
               {exp.security_bound !== null ? exp.security_bound.toExponential(3) : 'Not computed'}
             </div>
-            <div className="metric-sub">
-              Empirical simulation is not a formal proof
-            </div>
+            <div className="metric-sub">Empirical simulation is not a formal proof</div>
           </div>
         </div>
 
@@ -277,25 +320,174 @@ export function ResultsPage({
           <h3 id="res-mismatch-heading" className="panel-title">
             Mismatch Distribution
           </h3>
+          <StatusBadge kind="info" label="[POSITIONS · TRIALS]" />
         </div>
         {bins.length === 0 ? (
           <StateNotice variant="empty" title="No mismatch histogram data">
             This experiment record did not include per-bin mismatch counts.
           </StateNotice>
         ) : (
-          <div className="bar-list">
-            {bins.map((bin) => {
-              const widthPct = Math.round((bin.count / maxBinCount) * 100);
-              return (
-                <div key={bin.label} className="bar-row">
-                  <span>{bin.label}</span>
-                  <div className="bar-track" aria-hidden="true">
-                    <div className="bar-fill" style={{ width: `${widthPct}%` }} />
-                  </div>
-                  <span style={{ textAlign: 'right' }}>{bin.count}</span>
-                </div>
-              );
-            })}
+          <MismatchDistributionChart bins={bins} />
+        )}
+      </section>
+
+      <section className="panel" aria-labelledby="res-compare-heading">
+        <div className="panel-header">
+          <h3 id="res-compare-heading" className="panel-title">
+            Side-by-Side Experiment Comparison
+          </h3>
+          {history.length < 2 && onLoadDemoFixtures && (
+            <button type="button" className="btn btn--sm" onClick={onLoadDemoFixtures}>
+              Load Demo Fixtures to Compare
+            </button>
+          )}
+        </div>
+
+        {history.length < 2 ? (
+          <StateNotice variant="empty" title="At least two experiments are needed for comparison">
+            Run a second experiment (e.g. an honest run vs. a forgery/replay attack) or load the
+            offline demo fixtures to compare acceptance rates, Wilson CIs, and runtimes side-by-side.
+          </StateNotice>
+        ) : (
+          <div>
+            <div className="grid-2" style={{ marginBottom: '16px' }}>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label htmlFor="compare-select-a" className="form-label">
+                  Experiment A
+                </label>
+                <select
+                  id="compare-select-a"
+                  className="select mono"
+                  value={effectiveA.experiment_id}
+                  onChange={(e) => setCompareAId(e.target.value)}
+                >
+                  {history.map((item) => (
+                    <option key={item.experiment_id} value={item.experiment_id}>
+                      {isDemoExperiment(item) ? '[DEMO] ' : ''}
+                      {item.experiment_id} · {item.scenario} (seed={item.seed})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group" style={{ marginBottom: 0 }}>
+                <label htmlFor="compare-select-b" className="form-label">
+                  Experiment B
+                </label>
+                <select
+                  id="compare-select-b"
+                  className="select mono"
+                  value={effectiveB.experiment_id}
+                  onChange={(e) => setCompareBId(e.target.value)}
+                >
+                  {history.map((item) => (
+                    <option key={item.experiment_id} value={item.experiment_id}>
+                      {isDemoExperiment(item) ? '[DEMO] ' : ''}
+                      {item.experiment_id} · {item.scenario} (seed={item.seed})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {(isDemoExperiment(effectiveA) || isDemoExperiment(effectiveB)) && (
+              <p style={{ fontSize: '12px', color: 'var(--warn-text)', margin: '0 0 12px' }}>
+                <strong>{DEMO_DATA_LABEL}</strong> applies to any entry marked{' '}
+                <span className="mono">[DEMO]</span>.
+              </p>
+            )}
+
+            <ComparisonRatesChart expA={effectiveA} expB={effectiveB} />
+
+            <div className="table-wrap" style={{ marginTop: '14px' }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Metric / Parameter</th>
+                    <th>Experiment A</th>
+                    <th>Experiment B</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>Experiment ID</th>
+                    <td className="mono">{effectiveA.experiment_id}</td>
+                    <td className="mono">{effectiveB.experiment_id}</td>
+                  </tr>
+                  <tr>
+                    <th>Scenario</th>
+                    <td>
+                      <StatusBadge
+                        kind={effectiveA.scenario === 'honest' ? 'pass' : 'warn'}
+                        label={`[${effectiveA.scenario.toUpperCase()}]`}
+                      />
+                    </td>
+                    <td>
+                      <StatusBadge
+                        kind={effectiveB.scenario === 'honest' ? 'pass' : 'warn'}
+                        label={`[${effectiveB.scenario.toUpperCase()}]`}
+                      />
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>Seed / Trials</th>
+                    <td className="mono">
+                      {effectiveA.seed} / {effectiveA.trials}
+                    </td>
+                    <td className="mono">
+                      {effectiveB.seed} / {effectiveB.trials}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>sequence_length (L)</th>
+                    <td className="mono">{formatParamValue(effectiveA, 'sequence_length')}</td>
+                    <td className="mono">{formatParamValue(effectiveB, 'sequence_length')}</td>
+                  </tr>
+                  <tr>
+                    <th>Thresholds (s_a / s_v)</th>
+                    <td className="mono">
+                      {formatParamValue(effectiveA, 's_a')} / {formatParamValue(effectiveA, 's_v')}
+                    </td>
+                    <td className="mono">
+                      {formatParamValue(effectiveB, 's_a')} / {formatParamValue(effectiveB, 's_v')}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>Empirical Acceptance</th>
+                    <td className="mono">{formatRate(effectiveA.empirical_success_rate)}</td>
+                    <td className="mono">{formatRate(effectiveB.empirical_success_rate)}</td>
+                  </tr>
+                  <tr>
+                    <th>95% Wilson CI</th>
+                    <td className="mono">
+                      [{effectiveA.confidence_interval.lower.toFixed(4)},{' '}
+                      {effectiveA.confidence_interval.upper.toFixed(4)}]
+                    </td>
+                    <td className="mono">
+                      [{effectiveB.confidence_interval.lower.toFixed(4)},{' '}
+                      {effectiveB.confidence_interval.upper.toFixed(4)}]
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>Analytical Probability</th>
+                    <td className="mono">
+                      {effectiveA.analytical_probability !== null
+                        ? formatRate(effectiveA.analytical_probability)
+                        : 'Not populated'}
+                    </td>
+                    <td className="mono">
+                      {effectiveB.analytical_probability !== null
+                        ? formatRate(effectiveB.analytical_probability)
+                        : 'Not populated'}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>Wall-Clock Runtime</th>
+                    <td className="mono">{effectiveA.runtime_ms.toFixed(2)} ms</td>
+                    <td className="mono">{effectiveB.runtime_ms.toFixed(2)} ms</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
       </section>
